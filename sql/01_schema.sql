@@ -1,0 +1,56 @@
+CREATE TABLE IF NOT EXISTS restaurantes (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  fono VARCHAR(30) NOT NULL,
+  email VARCHAR(120) NOT NULL,
+  foto VARCHAR(120) DEFAULT '',
+  calle VARCHAR(100) NOT NULL,
+  numero VARCHAR(20) NOT NULL,
+  comuna VARCHAR(60) NOT NULL,
+  region VARCHAR(60) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cartas (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(80) NOT NULL,
+  orden INT NOT NULL DEFAULT 1,
+  restaurantes_id INT NOT NULL REFERENCES restaurantes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS categorias (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(80) NOT NULL,
+  orden INT NOT NULL DEFAULT 1,
+  cartas_id INT NOT NULL REFERENCES cartas(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS platos (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  descripcion VARCHAR(300) DEFAULT '',
+  tiempo VARCHAR(50) DEFAULT '',
+  observaciones VARCHAR(300) DEFAULT '',
+  precio INT NOT NULL CHECK (precio > 0),
+  destacado BOOLEAN NOT NULL DEFAULT FALSE,
+  puntuacion INT NOT NULL DEFAULT 5 CHECK (puntuacion BETWEEN 0 AND 5),
+  foto VARCHAR(120) DEFAULT '',
+  categorias_id INT NOT NULL REFERENCES categorias(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(80) NOT NULL,
+  email VARCHAR(120) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  rol VARCHAR(20) NOT NULL DEFAULT 'cliente' CHECK (rol IN ('admin', 'cliente')),
+  creado_en TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS comentarios (
+  id SERIAL PRIMARY KEY,
+  usuario VARCHAR(60) NOT NULL,
+  comentario VARCHAR(300) NOT NULL,
+  id_restaurante INT NOT NULL REFERENCES restaurantes(id) ON DELETE CASCADE,
+  usuario_id INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  fecha DATE NOT NULL DEFAULT CURRENT_DATE
+);

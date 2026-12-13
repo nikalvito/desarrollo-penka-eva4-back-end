@@ -116,7 +116,7 @@ router.get('/comentarios/:restauranteId', async (req: Request, res: Response) =>
   }
   try {
     const { rows } = await pool.query(
-      `SELECT id, usuario, comentario, id_restaurante, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha
+      `SELECT id, usuario, comentario, id_restaurante, usuario_id, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha
        FROM comentarios WHERE id_restaurante = $1 ORDER BY id DESC`,
       [restauranteId]
     );
@@ -148,12 +148,38 @@ router.post('/comentarios', requireAuth, async (req: AuthRequest, res: Response)
     const { rows } = await pool.query(
       `INSERT INTO comentarios (usuario, comentario, id_restaurante, usuario_id)
        VALUES ($1, $2, $3, $4)
-       RETURNING id, usuario, comentario, id_restaurante, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha`,
+       RETURNING id, usuario, comentario, id_restaurante, usuario_id, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha`,
       [usuario, comentario, idRestaurante, req.user?.id ?? null]
     );
     res.status(201).json(rows[0]);
   } catch {
     res.status(500).json({ error: 'Error al guardar comentario.' });
+  }
+});
+
+router.delete('/comentarios/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  const id = Number(String(req.params.id));
+  if (!Number.isInteger(id) || id < 1) {
+    res.status(400).json({ error: 'ID de comentario inválido.' });
+    return;
+  }
+
+  try {
+    const { rows } = await pool.query('SELECT id, usuario_id FROM comentarios WHERE id = $1', [id]);
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'Comentario no encontrado.' });
+      return;
+    }
+    const comentario = rows[0];
+    if (req.user?.rol !== 'admin' && comentario.usuario_id !== req.user?.id) {
+      res.status(403).json({ error: 'No tiene permisos para eliminar el comentario de otro usuario.' });
+      return;
+    }
+
+    await pool.query('DELETE FROM comentarios WHERE id = $1', [id]);
+    res.status(204).send();
+  } catch {
+    res.status(500).json({ error: 'Error al eliminar comentario.' });
   }
 });
 

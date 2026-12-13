@@ -10,12 +10,19 @@ export interface AuthPayload {
 
 export interface AuthRequest extends Request {
   user?: AuthPayload;
+  token?: string;
 }
+
+const tokensRevocados = new Set<string>();
 
 const getSecret = (): string => process.env.JWT_SECRET || 'dev-secret-cambiar-en-produccion';
 
 export function signToken(payload: AuthPayload): string {
   return jwt.sign(payload, getSecret(), { expiresIn: '4h' });
+}
+
+export function revocarToken(token: string): void {
+  tokensRevocados.add(token);
 }
 
 export function requireAuth(req: AuthRequest, res: Response, next: NextFunction): void {
@@ -25,8 +32,13 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     return;
   }
   const token = header.slice(7);
+  if (tokensRevocados.has(token)) {
+    res.status(401).json({ error: 'La sesión fue cerrada. Inicie sesión nuevamente.' });
+    return;
+  }
   try {
     req.user = jwt.verify(token, getSecret()) as AuthPayload;
+    req.token = token;
     next();
   } catch {
     res.status(401).json({ error: 'Token inválido o expirado.' });

@@ -7,7 +7,7 @@ pipeline {
     environment {
         AMBIENTE = 'produccion'
         DEPLOY_USER = 'ubuntu'
-        APP_HOSTS = '172.31.10.10 172.31.20.20'
+        APP_HOSTS = '172.31.23.166 172.31.16.103'
     }
     stages {
         stage('Obtener codigo') {

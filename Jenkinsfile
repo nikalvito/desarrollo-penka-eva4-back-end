@@ -68,10 +68,15 @@ pipeline {
                     fi
 
                     echo "Instancias activas detectadas en $ASG_NAME: $APP_HOSTS"
+                    mkdir -p ~/.ssh
+                    touch ~/.ssh/known_hosts
+                    for HOST in $APP_HOSTS; do
+                      ssh-keygen -R "$HOST" >/dev/null 2>&1 || true
+                      ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+                    done
+
                     chmod +x deploy/deploy.sh
                     ./deploy/deploy.sh "$AMBIENTE" "$GIT_COMMIT_FULL"
                 '''
             }
         }
-    }
-}

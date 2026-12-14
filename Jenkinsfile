@@ -5,9 +5,10 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
     environment {
-        AMBIENTE = 'produccion'
+        AMBIENTE    = 'produccion'
         DEPLOY_USER = 'ubuntu'
-        APP_HOSTS = '172.31.23.166 172.31.16.103'
+        ASG_NAME    = 'asg-pnksecurity-app'
+        AWS_REGION  = 'us-east-1'
     }
     stages {
         stage('Obtener codigo') {
@@ -15,7 +16,7 @@ pipeline {
                 checkout scm
                 script {
                     env.GIT_COMMIT_SHORT = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
-                    env.GIT_COMMIT_FULL = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    env.GIT_COMMIT_FULL  = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
                 }
             }
         }
@@ -55,6 +56,18 @@ pipeline {
         stage('Desplegar') {
             steps {
                 sh '''
+                    export APP_HOSTS=$(aws ec2 describe-instances \
+                      --region "$AWS_REGION" \
+                      --filters "Name=tag:aws:autoscaling:groupName,Values=$ASG_NAME" "Name=instance-state-name,Values=running" \
+                      --query "Reservations[*].Instances[*].PrivateIpAddress" \
+                      --output text | tr '\n' ' ' | xargs)
+
+                    if [ -z "$APP_HOSTS" ]; then
+                      echo "ERROR: No se encontraron instancias activas en $ASG_NAME"
+                      exit 1
+                    fi
+
+                    echo "Instancias activas detectadas en $ASG_NAME: $APP_HOSTS"
                     chmod +x deploy/deploy.sh
                     ./deploy/deploy.sh "$AMBIENTE" "$GIT_COMMIT_FULL"
                 '''
